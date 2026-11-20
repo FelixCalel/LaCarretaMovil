@@ -564,6 +564,7 @@ class MesaActivaAsignadaModel {
   final int mesaId;
   final String mesaNombre;
   final int? encargadoId;
+  final List<int> encargadoIds;
   final String encargadoNombre;
 
   MesaActivaAsignadaModel({
@@ -573,8 +574,12 @@ class MesaActivaAsignadaModel {
     required this.mesaId,
     required this.mesaNombre,
     this.encargadoId,
+    this.encargadoIds = const [],
     required this.encargadoNombre,
   });
+
+  bool esEncargado(int userId) =>
+      encargadoId == userId || encargadoIds.contains(userId);
 
   factory MesaActivaAsignadaModel.fromJson(Map<String, dynamic> json) {
     return MesaActivaAsignadaModel(
@@ -584,6 +589,12 @@ class MesaActivaAsignadaModel {
       mesaId: json['mesaId'] is int ? json['mesaId'] : int.tryParse(json['mesaId']?.toString() ?? '0') ?? 0,
       mesaNombre: json['mesaNombre']?.toString() ?? '',
       encargadoId: json['encargadoId'] != null ? int.tryParse(json['encargadoId'].toString()) : null,
+      encargadoIds: (json['encargadoIds'] is List)
+          ? (json['encargadoIds'] as List)
+              .map((e) => int.tryParse(e.toString()))
+              .whereType<int>()
+              .toList()
+          : const [],
       encargadoNombre: json['encargadoNombre']?.toString() ?? '',
     );
   }
@@ -596,6 +607,7 @@ class MesaActivaAsignadaModel {
       'mesaId': mesaId,
       'mesaNombre': mesaNombre,
       'encargadoId': encargadoId,
+      'encargadoIds': encargadoIds,
       'encargadoNombre': encargadoNombre,
     };
   }

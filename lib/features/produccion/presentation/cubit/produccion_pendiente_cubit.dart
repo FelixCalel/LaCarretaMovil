@@ -37,7 +37,7 @@ class ProduccionPendienteCubit extends Cubit<ProduccionPendienteState> {
 
       if (userId != null && activeMesas.isNotEmpty) {
         final userAssignments =
-            activeMesas.where((a) => a.encargadoId == userId).toList();
+            activeMesas.where((a) => a.esEncargado(userId)).toList();
         final names = userAssignments
             .map((a) => a.mesaNombre)
             .where((n) => n.isNotEmpty)
