@@ -3,6 +3,7 @@ import '../config/environment.dart';
 import '../services/secure_storage_service.dart';
 import '../services/logger_service.dart';
 import '../router/app_router.dart';
+import '../services/glitchtip_service.dart';
 
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
@@ -46,6 +47,11 @@ class ApiClient {
           Log.w(
             'Error HTTP: [${e.response?.statusCode}] ${requestOptions.path}',
           );
+
+          final status = e.response?.statusCode;
+          if (status != null && status >= 500) {
+            GlitchTip.reportarFalloApi(requestOptions.method, requestOptions.path, status);
+          }
 
           // Si el error es 401 y no es login ni refresh
           if (e.response?.statusCode == 401 &&

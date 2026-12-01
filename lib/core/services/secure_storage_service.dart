@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'glitchtip_service.dart';
 
 class SecureStorageService {
   static final SecureStorageService _instance = SecureStorageService._internal();
@@ -42,7 +43,10 @@ class SecureStorageService {
   Future<void> saveAccessToken(String value) => _storage.write(key: _kAccessToken, value: value);
   Future<void> saveRefreshToken(String value) => _storage.write(key: _kRefreshToken, value: value);
   Future<void> saveDeviceToken(String value) => _storage.write(key: _kDeviceToken, value: value);
-  Future<void> saveUserId(String value) => _storage.write(key: _kUserId, value: value);
+  Future<void> saveUserId(String value) {
+    GlitchTip.fijarUsuario(value);
+    return _storage.write(key: _kUserId, value: value);
+  }
   Future<void> saveUserName(String value) => _storage.write(key: _kUserName, value: value);
   Future<void> saveUserRoleId(String value) => _storage.write(key: _kUserRoleId, value: value);
   Future<void> saveUserRoutes(String value) => _storage.write(key: _kUserRoutes, value: value);
@@ -73,6 +77,7 @@ class SecureStorageService {
   }
 
   Future<void> clearAuthData() async {
+    GlitchTip.limpiarUsuario();
     await deleteAccessToken();
     await deleteRefreshToken();
     await deleteUserId();

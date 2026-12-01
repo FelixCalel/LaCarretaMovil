@@ -8,9 +8,15 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_cubit.dart';
 import '../core/presentation/notifications_cubit.dart';
 import '../core/services/secure_storage_service.dart';
+import '../core/services/glitchtip_service.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await GlitchTip.iniciar(_iniciarApp);
+}
+
+Future<void> _iniciarApp() async {
+  GlitchTip.fijarUsuario(await SecureStorageService().getUserId());
 
   // Capturar errores fatales de renderizado en UI
   ErrorWidget.builder = (FlutterErrorDetails details) {

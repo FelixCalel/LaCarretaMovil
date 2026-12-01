@@ -74,6 +74,7 @@ dependencies:
   pinput: any
   image_picker: ^1.1.2
   google_sign_in: ^6.2.1
+  sentry_flutter: ^10.7.0
 
   # OTA Updates & Package Info
 dev_dependencies:

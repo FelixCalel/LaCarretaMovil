@@ -5,6 +5,9 @@ class Environment {
     defaultValue: '',
   );
 
+  static const String glitchtipDsn = String.fromEnvironment('GLITCHTIP_DSN', defaultValue: '');
+  static const String glitchtipEnv = String.fromEnvironment('GLITCHTIP_ENV', defaultValue: 'production');
+
   static String get apiBaseUrl {
     if (apiUrl.isEmpty) {
       throw Exception(
