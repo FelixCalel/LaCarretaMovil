@@ -10,9 +10,7 @@ import '../data/auth_datasource.dart';
 import '../../../core/network/api_client.dart';
 import 'login_cubit.dart';
 import '../../../core/presentation/widgets/floating_particles_background.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../domain/user_model.dart';
+import '../data/google_auth.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -100,32 +98,7 @@ class _LoginScreenViewState extends State<_LoginScreenView> {
   }
   
   Future<void> _showSocialAuthPlaceholder(String provider) async {
-    GoogleSignInAccount? googleUser;
-
-    if (provider == 'Google') {
-      try {
-        final GoogleSignIn googleSignIn = GoogleSignIn(
-          scopes: ['email', 'profile'],
-        );
-        await googleSignIn.signOut();
-        googleUser = await googleSignIn.signIn();
-        if (googleUser == null) {
-          return;
-        }
-      } catch (e) {
-        Log.e('Error al acceder a cuenta Google nativa en login', e);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Atención: El selector de cuentas nativas de Google requiere registrar la clave SHA-1 de desarrollo en Google Cloud Console. Detalle: $e'),
-            backgroundColor: AppTheme.warningColor,
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-    } else if (provider == 'Microsoft') {
+    if (provider == 'Microsoft') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Iniciando autenticación nativa de Microsoft...'),
@@ -135,74 +108,27 @@ class _LoginScreenViewState extends State<_LoginScreenView> {
       return;
     }
 
-    if (!mounted || googleUser == null) return;
-
-    final userEmail = googleUser.email;
-    final displayName = googleUser.displayName ?? '';
-
-    // Extraer Nombre y Apellido
-    String nom = '';
-    String ape = '';
-    if (displayName.isNotEmpty) {
-      final parts = displayName.split(' ');
-      nom = parts[0];
-      ape = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-    } else {
-      final parts = userEmail.split('@')[0].split('.');
-      nom = parts[0];
-      ape = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    if (!GoogleAuth.habilitado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El inicio de sesión con Google no está configurado en esta versión.'),
+          backgroundColor: AppTheme.warningColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
-    if (nom.isEmpty) nom = 'Usuario';
-    if (nom.isNotEmpty) nom = nom[0].toUpperCase() + nom.substring(1);
-    if (ape.isNotEmpty) ape = ape[0].toUpperCase() + ape.substring(1);
-
-    // Contraseña fija determinista por usuario para permitir re-login automático
-    final userPassword = 'Gg#${userEmail.toLowerCase()}!2026';
 
     try {
-      // 1. Intentar registrar al usuario si es nuevo (incluyendo teléfono de formato E.164 por defecto para bypass de 2FA)
-      final regData = {
-        'nombre': nom,
-        'apellido': ape,
-        'correo': userEmail,
-        'telefono': '+50200000000',
-        'contrasena': userPassword,
-        'paisId': 1,
-        'verificationMethod': 'none',
-        'roleId': 0,
-      };
+      final idToken = await GoogleAuth.obtenerIdToken();
+      if (idToken == null || !mounted) return;
 
-      try {
-        Log.i('🔑 Creando cuenta automática de Google: $userEmail');
-        await ApiClient().dio.post('/usuarios/registro', data: regData);
-      } catch (regErr) {
-        Log.i('ℹ️ Registro omitido (la cuenta ya existe en DB): $regErr');
-      }
-
-      // 2. Autenticación y Login
-      Log.i('🔑 Iniciando sesión automáticamente con Google ($userEmail)');
-      final authDatasource = AuthDatasource(apiClient: ApiClient());
-      
-      // Intentar login normal
-      dynamic loginResult;
-      try {
-        loginResult = await authDatasource.login(userEmail, userPassword);
-      } catch (_) {
-        // En caso de exigir 2FA u otro flujo del backend, forzamos la sincronización de token
-        final syncRes = await ApiClient().dio.post('/usuarios/sync-verification', data: {'email': userEmail});
-        if (syncRes.data != null && syncRes.data['trustToken'] != null) {
-          final storage = const FlutterSecureStorage();
-          await storage.write(key: 'trust_token', value: syncRes.data['trustToken'].toString());
-          loginResult = await authDatasource.login(userEmail, userPassword);
-        }
-      }
-
+      final user = await AuthDatasource(apiClient: ApiClient()).loginConGoogle(idToken, paisId: 1);
       if (!mounted) return;
 
-      final nombreMostrar = (loginResult is UserModel) ? loginResult.nombre : nom;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('¡Bienvenido(a), $nombreMostrar!'),
+          content: Text('¡Bienvenido(a), ${user.nombre}!'),
           backgroundColor: AppTheme.successColor,
           behavior: SnackBarBehavior.floating,
         ),

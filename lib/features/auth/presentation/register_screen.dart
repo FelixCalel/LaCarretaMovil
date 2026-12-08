@@ -9,7 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/presentation/widgets/floating_particles_background.dart';
 import '../data/auth_datasource.dart';
 import '../domain/user_model.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import '../data/google_auth.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String? initialEmail;
@@ -69,15 +69,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _formKey.currentState?.fields['apellido']?.didChange(ape);
     _formKey.currentState?.fields['correo']?.didChange(userEmail);
 
-    // Generar contraseña sugerida/aleatoria para flujo rápido
-    final randomPass =
-        'Gg#${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}!';
-    _formKey.currentState?.fields['contrasena']?.didChange(randomPass);
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Cuenta $userEmail vinculada con Google. Ingresa tu número de teléfono para finalizar.',
+          'Cuenta $userEmail vinculada con Google. Elegí una contraseña e ingresá tu teléfono para finalizar.',
         ),
         backgroundColor: AppTheme.successColor,
         behavior: SnackBarBehavior.floating,
@@ -268,40 +263,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _showSocialAuthPlaceholder(String provider) async {
-    String? userEmail;
-    String? displayName;
-
-    if (provider == 'Google') {
-      try {
-        final GoogleSignIn googleSignIn = GoogleSignIn(
-          scopes: ['email', 'profile'],
-        );
-        await googleSignIn.signOut();
-        final googleUser = await googleSignIn.signIn();
-        if (googleUser != null) {
-          userEmail = googleUser.email;
-          displayName = googleUser.displayName;
-        } else {
-          // El usuario canceló la selección de cuenta
-          return;
-        }
-      } catch (e) {
-        Log.e('Error al acceder al selector de cuentas de Google', e);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Atención: El selector de cuentas nativas de Google requiere registrar la clave SHA-1 de desarrollo en Google Cloud Console. Detalle: $e',
-            ),
-            backgroundColor: AppTheme.warningColor,
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-    } else if (provider == 'Microsoft') {
-      // Para Microsoft en producción se usa MSAL. Por ahora informamos la integración nativa.
+    if (provider == 'Microsoft') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Iniciando autenticación nativa de Microsoft...'),
@@ -311,40 +273,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (!mounted || userEmail == null) return;
-
-    // Extraer datos de la cuenta nativa seleccionada
-    String nom = '';
-    String ape = '';
-    if (displayName != null && displayName.isNotEmpty) {
-      final parts = displayName.split(' ');
-      nom = parts[0];
-      ape = parts.length > 1 ? parts.sublist(1).join(' ') : '';
-    } else {
-      final parts = userEmail.split('@')[0].split('.');
-      nom = parts[0];
-      ape = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    if (!GoogleAuth.habilitado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El registro con Google no está configurado en esta versión.'),
+          backgroundColor: AppTheme.warningColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
 
-    if (nom.isNotEmpty) nom = nom[0].toUpperCase() + nom.substring(1);
-    if (ape.isNotEmpty) ape = ape[0].toUpperCase() + ape.substring(1);
+    // El backend valida el idToken y crea la cuenta pendiente de aprobación; no se inventa contraseña.
+    try {
+      final idToken = await GoogleAuth.obtenerIdToken();
+      if (idToken == null || !mounted) return;
 
-    // Asignar los datos extraídos de la cuenta del dispositivo directamente
-    _formKey.currentState?.fields['nombre']?.didChange(nom);
-    _formKey.currentState?.fields['apellido']?.didChange(ape);
-    _formKey.currentState?.fields['correo']?.didChange(userEmail);
-    _formKey.currentState?.fields['contrasena']?.didChange('LaCarreta2026!');
+      final user = await AuthDatasource(apiClient: ApiClient()).loginConGoogle(idToken, paisId: _selectedCountryId);
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Cuenta $userEmail seleccionada del teléfono. Creando cuenta...',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Cuenta de ${user.nombre} creada con Google.'),
+          backgroundColor: AppTheme.successColor,
+          behavior: SnackBarBehavior.floating,
         ),
-        backgroundColor: AppTheme.successColor,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-
+      );
+      context.go('/home');
+    } catch (e) {
+      Log.e('Error al registrarse con Google', e);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo crear la cuenta con Google: $e'),
+          backgroundColor: AppTheme.errorColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
